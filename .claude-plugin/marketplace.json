@@ -9,8 +9,8 @@
     {
       "name": "audiolab",
       "source": "./audiolab",
-      "description": "Audio analysis for AI agents — loudness (EBU R128 / BS.1770-4), true-peak, voice QA, spectrum, A/B compare — via the AudioLab hosted API. Ships an 'audiolab' skill and wires up the AudioLab MCP server.",
-      "version": "0.3.0"
+      "description": "Audio analysis for AI agents: loudness (EBU R128 / BS.1770-4), true-peak, voice QA, spectrum, A/B compare and named profiles, measured on the AudioLab hosted API. Ships an 'audiolab' skill and wires up the AudioLab MCP server. Works without a key (keyless trial); a free key gives 1,000 calls a month.",
+      "version": "0.4.0"
     }
   ]
 }

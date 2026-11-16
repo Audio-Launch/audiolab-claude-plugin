@@ -1,7 +1,7 @@
 {
   "name": "audiolab",
-  "version": "0.3.0",
-  "description": "Audio analysis for AI agents: loudness (EBU R128 / ITU-R BS.1770-4), true-peak (dBTP), dynamics, tonal balance, voice-quality QA, signal/content classification, delivery-target verification, loudness-over-time, speech segments, FFT spectrum, and A/B mastering compare. Adds an 'audiolab' skill and wires up the AudioLab MCP server (@audiolabtools/mcp-server, hosted — no local engine).",
+  "version": "0.4.0",
+  "description": "Audio analysis for AI agents: loudness (EBU R128 / ITU-R BS.1770-4), true-peak (dBTP), dynamics, tonal balance, voice-quality QA, signal and content-type indexing, delivery-target checks, loudness over time, speech segments, FFT spectrum, A/B compare and named profiles. Adds an 'audiolab' skill and wires up the AudioLab MCP server (@audiolabtools/mcp-server). The server measures on the hosted API at audiolab.tools: a URL is fetched there, a local file is uploaded there.",
   "author": {
     "name": "Nathan Renting",
     "email": "partners@audiolab.tools",
@@ -10,11 +10,27 @@
   "homepage": "https://audiolab.tools/connect",
   "repository": "https://github.com/Audio-Launch/audiolab-claude-plugin",
   "license": "MIT",
-  "keywords": ["audio", "loudness", "lufs", "ebu-r128", "bs-1770", "true-peak", "voice-quality", "mcp", "audiolab"],
+  "keywords": [
+    "audio",
+    "loudness",
+    "lufs",
+    "ebu-r128",
+    "bs-1770",
+    "true-peak",
+    "voice-quality",
+    "mcp",
+    "audiolab",
+    "upsampled",
+    "telephone",
+    "lenses"
+  ],
   "mcpServers": {
     "audiolab": {
       "command": "npx",
-      "args": ["-y", "@audiolabtools/mcp-server"],
+      "args": [
+        "-y",
+        "@audiolabtools/mcp-server"
+      ],
       "env": {
         "AUDIOLAB_API_KEY": "${user_config.api_key}"
       }
@@ -23,8 +39,8 @@
   "userConfig": {
     "api_key": {
       "type": "string",
-      "title": "AudioLab API key",
-      "description": "Your AudioLab API key. Request one at https://audiolab.tools/connect (or email partners@audiolab.tools). Without it the tools return an auth error.",
+      "title": "AudioLab API key (optional)",
+      "description": "Optional. Leave empty for the keyless trial (20 calls a month per IP, single files up to 4 MB). A free key gives 1,000 calls and 2 GB a month, no card: https://audiolab.tools/account. Batches and larger files need a key.",
       "sensitive": true
     }
   }

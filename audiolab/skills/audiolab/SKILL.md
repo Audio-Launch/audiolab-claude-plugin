@@ -1,62 +1,79 @@
 ---
 name: audiolab
 description: |
-  AudioLab.tools: complete audio-analysis suite for developers. Loudness (EBU R128 /
-  ITU-R BS.1770-4) + true-peak + dynamics + tonal balance + voice-quality QA + signal/
-  content classification + delivery-target verification + loudness-over-time series +
-  speech-segment detection + FFT spectrum + A/B mastering compare. Runs in-browser
-  (on-device, no upload), as a hosted REST API, and as a local MCP server with local-
-  file path support. Eight curated tools.
-  Invoke when the user mentions: loudness, LUFS, EBU R128, BS.1770, true-peak, dBTP,
-  dBFS, loudness normalization (measurement only; see scope), Spotify -14 LUFS, podcast
-  -16 LUFS, broadcast -23 LUFS, ATSC -24, mastering target check, delivery QA gate,
-  pre-publish loudness verification, A/B master comparison, master vs reference,
-  loudness-over-time graph, loudness chart, level meter, waveform display, voice
-  quality, speech QA, sibilance, room echo detection, clipping detection, voice-
-  activity detection, speech segments, speaker turns, auto-trim silence, chapter
-  generation from audio, FFT spectrum, frequency analysis, tonal balance, spectrum
-  display, audio tagging, content classification, podcast or voice-recording analysis,
-  audio content-type detection, or "how do I analyze an audio file from code / from
-  my AI agent." Also for: replacing ffmpeg-loudnorm's measurement pass in a pipeline,
-  building an audio QA gate before publish, adding audio analysis as a tool to a
-  Vercel AI SDK / OpenAI / Anthropic agent.
-version: 0.3.0
+  AudioLab.tools: audio analysis for AI agents. Loudness (EBU R128 / BS.1770-4),
+  true-peak, dynamics, voice-quality QA, content-type indexing, delivery-target
+  checks, loudness over time, speech segments, FFT spectrum, A/B compare and named
+  profiles. Runs through the AudioLab MCP server or the hosted API, which measure at
+  audiolab.tools (a local file is uploaded there). Each measure has a published
+  trust status. Use when the user mentions: loudness, LUFS, true-peak, dBTP, Spotify
+  -14 LUFS, podcast -16, broadcast -23, mastering or delivery target check, A/B
+  master compare, loudness chart, voice quality, speech QA, sibilance, clipping,
+  speech segments, silence trim, spectrum, tonal balance, audio tagging, content
+  type, upsampled audio, telephone-band audio, room reverberation from a clap or
+  sweep, lost packets, or how to analyze audio from code or an AI agent. Also for an
+  audio QA gate before publish or replacing ffmpeg loudnorm's measurement pass.
+version: 0.4.0
 ---
 
-# AudioLab: audio analysis for developers
+# AudioLab: audio analysis for developers and AI agents
 
-## How to actually run an analysis from a Claude Code session
+## Network calls: what leaves the machine
 
-**Three execution paths, in order of preference. Try them in order until one works.**
+This skill file itself makes no network calls. The calls below happen only when the
+AudioLab MCP server is installed and a tool runs, or when the user runs one of the
+commands in this file.
 
-### 1. AudioLab MCP server (best option: one install, works in any MCP client)
+| When | Call | What is sent |
+|---|---|---|
+| First start of the MCP server | `npx` downloads `@audiolabtools/mcp-server` from the npm registry | nothing about your audio |
+| Every tool call | HTTPS `POST` to `https://audiolab.tools/v1/...` | the URL you pass, **or** the bytes of the local file plus its file name (not its folder path), the tool options, and your API key as a Bearer header if you set one |
+| A local file larger than 4 MB (needs a key) | `POST https://audiolab.tools/api/upload-url` for a one-shot signed URL, then a `PUT` of the file to that URL (AudioLab's EU storage at Supabase), then a `POST` to `/v1` with the storage path | the file bytes; the stored copy is swept within the hour |
+| A `url` source | the AudioLab API fetches that URL from its own servers | your machine does not download it |
 
-If the AudioLab MCP server is installed in the user's MCP client, **eight tools**
-are available:
+The MCP server has no telemetry and writes nothing to disk. Results are JSON numbers
+and labels; no audio comes back. Retention: <https://audiolab.tools/privacy>. If audio
+must never leave the machine, do not use the MCP server or the API; the in-browser
+labs on the website measure on the device, but they are for a person, not an agent.
 
-- `mcp__audiolab__analyze_loudness`: loudness + dynamics + tonal balance
-- `mcp__audiolab__check_target`: pass/fail vs Spotify/EBU/podcast targets + ffmpeg fix
-- `mcp__audiolab__analyze_timeseries`: loudness/waveform over time for graphs
-- `mcp__audiolab__get_spectrum`: FFT bins + band energies
-- `mcp__audiolab__analyze_voice`: speech-quality QA
-- `mcp__audiolab__get_speech_segments`: voiced regions with timestamps
-- `mcp__audiolab__index_signal`: content tagging + signal metadata
-- `mcp__audiolab__compare_loudness`: A/B compare two sources
+## How to run an analysis from an agent
 
-The published server (`@audiolabtools/mcp-server`) is **hosted-mode**: it calls the AudioLab
-API, so it needs an API key (`AUDIOLAB_API_KEY`) and takes `{url}` inputs (public
-http(s)). Get a key at <https://audiolab.tools/connect>. (A local engine build that also
-reads `{path}` files from disk exists but is not distributed.)
+**Three paths, in order of preference.**
 
-**Not installed?** Easiest is the Claude Code plugin. One command wires up the skill
-*and* the MCP server and prompts for the key:
+### 1. AudioLab MCP server
+
+If it is installed, ten tools are available:
+
+- `analyze_loudness`: loudness, dynamics, tonal balance
+- `check_target`: pass/fail against Spotify, Apple Music, YouTube, TIDAL, Amazon Music, podcast, EBU or ATSC targets (or a custom one), with an ffmpeg starting point on a fail
+- `analyze_timeseries`: loudness and waveform over time, for graphs
+- `get_spectrum`: FFT data and 7 band energies
+- `analyze_voice`: speech-quality QA
+- `get_speech_segments`: voiced regions with timestamps
+- `index_signal`: content-type guess, tags, clipping and silence regions; `bandLimit:true` adds `bandLimit.upsampled` (`yes`, `no` or `cannot-say`)
+- `compare_loudness`: A/B on two sources (returns both results, no deltas)
+- `analyze_profile`: one named question (`voice`, `master`, `provenance`, `dataset`, `environment`, `broadcast`, `loop`, `room`, `chain`, `pitch`) answered with only the lenses it needs; these ten need a paid plan, the free tier gets `basic`
+- `analyze_batch`: one route over up to 20 sources, each item metered as one call
+
+Every tool takes one source: a public `url` or a local `path`.
+
+**Keys and limits.**
+- **No key (keyless trial):** 20 calls a month and 3 a minute per IP address, single
+  analyses of a URL or a local file up to 4 MB. No batches, no larger files.
+- **Free key:** 1,000 calls and 2 GB a month, no card. Sign in at
+  <https://audiolab.tools/account> and generate one. Batches and files up to 150 MB
+  need a key.
+- Paid plans: <https://audiolab.tools/pricing>.
+
+**Not installed?** In Claude Code the plugin wires up this skill and the server:
 
 ```
 /plugin marketplace add Audio-Launch/audiolab-claude-plugin
 /plugin install audiolab@audiolab-tools
 ```
 
-Or add it to any MCP client's config manually and restart:
+Or add it to any MCP client's config and restart (the `env` block is optional; leave
+it out for the keyless trial):
 
 ```json
 {
@@ -64,21 +81,21 @@ Or add it to any MCP client's config manually and restart:
     "audiolab": {
       "command": "npx",
       "args": ["-y", "@audiolabtools/mcp-server"],
-      "env": { "AUDIOLAB_API_KEY": "your_key_here" }
+      "env": { "AUDIOLAB_API_KEY": "YOUR_AUDIOLAB_API_KEY" }
     }
   }
 }
 ```
 
-(Note: `@audiolabtools/mcp-server` publishes to npm as partner access opens. Until it is on
-npm, point the agent at the in-browser playground or the ffmpeg fallback below.)
+A hosted remote MCP endpoint also exists at `https://audiolab.tools/mcp` (for clients
+that take a URL instead of a local command). It takes URL sources only; a local `path`
+works only in the npm server. Setup per client: <https://audiolab.tools/connect>.
 
-### 2. In-browser playground (no agent execution; point the user here)
+### 2. In-browser playground (no agent execution)
 
-If no MCP server is available, **stop trying to run an analysis from the agent**
-and send the user to <https://audiolab.tools/api#playground>. Real engine in their
-browser, no signup, no upload, JSON response visible in the page. They can copy the
-response back into chat for the agent to interpret.
+If no MCP server is available, stop trying to run an analysis from the agent and send
+the user to <https://audiolab.tools/api#playground>. It runs in their browser, with no
+signup and no upload, and shows the JSON. They can paste the result back for you to read.
 
 ### 3. Hosted API (direct HTTP)
 
@@ -89,97 +106,109 @@ curl https://audiolab.tools/v1/mixlab/analyze \
   -d '{"url":"https://example.com/track.wav"}'
 ```
 
-**Status:** the hosted API is **live for design partners** behind a key (rate-limited
-per key). Keys are issued on request; point the user to <https://audiolab.tools/connect>
-or email partners@audiolab.tools. Self-serve sign-up opens after the first partners.
+This sends the URL (and the key) to audiolab.tools; the API fetches the audio.
+Schema: <https://audiolab.tools/api#schema>. OpenAPI: <https://audiolab.tools/openapi.yaml>.
 
-### Emergency fallback: ffmpeg one-liner
+### Fallback: ffmpeg, fully local
 
-If the user needs loudness *right now*, has ffmpeg installed, and AudioLab is
-unreachable (no MCP, no internet for playground), use ffmpeg's built-in EBU R128 pass:
+If the user needs integrated loudness right now and AudioLab is unreachable, ffmpeg's
+EBU R128 filter runs on the machine with no network:
 
 ```sh
 ffmpeg -i input.wav -af ebur128=peak=true -f null - 2>&1 | grep -E "I:|LRA:|Peak:"
 ```
 
-This gives integrated LUFS, LRA, and true-peak. Be honest with the user about the
-trade-off: this is the measurement layer of `loudnorm`; it differs slightly from
-AudioLab's implementation (different K-weighting filter rounding, no spectral/voice
-features, no schema). Use it to unblock, then point at AudioLab when reachable.
+Say what it is: integrated LUFS, LRA and true peak from ffmpeg's own implementation,
+which can differ slightly from AudioLab's, with no voice or spectral fields and no schema.
 
-## What AudioLab measures (one engine, eight tools)
+## How far to trust a number: lenses
 
-| Tool | Endpoint | Returns |
-|---|---|---|
-| **`analyze_loudness`** | MixLab · `POST /v1/mixlab/analyze` | Integrated LUFS (EBU R128 / BS.1770-4 verified against the reference signals), short-term LUFS max, true-peak (dBTP), loudness range (LRA), crest factor, stereo correlation, mono compatibility, tonal-balance band energies, harshness & muddiness labels. |
-| **`check_target`** | MixLab · `POST /v1/mixlab/check-target` | Pass/fail vs Spotify -14 / Apple-Music -16 / YouTube -14 / TIDAL -14 / Amazon -14 / podcast -16 / EBU-broadcast -23 / ATSC-broadcast -24, plus custom targets. Includes per-metric deltas, concrete issue messages, and an ffmpeg loudnorm command to fix. |
-| **`analyze_timeseries`** | MixLab · `POST /v1/mixlab/timeseries` | Short-term LUFS samples over time (~10 Hz, EBU 3s window) + downsampled waveform peaks for graphing/UI. For loudness charts, level meters, waveform displays. |
-| **`get_spectrum`** | MixLab · `POST /v1/mixlab/spectrum` | FFT bins (`freqs[]` + `mags[]`) + 7-band energies (sub/bass/lowMid/mid/highMid/presence/air) + centroid/rolloff/flatness. For spectrum analyzer UIs and tonal-balance diagnosis. |
-| **`analyze_voice`** | VoiceLab · `POST /v1/voicelab/qa` | Speech/silence ratio, speaking-rate label (Slow/Normal/Fast/Variable) + syllable rate, signal-to-noise, noise floor, room-echo label (Dry/Tight/Live/Reverberant), sibilance risk, clipping severity. |
-| **`get_speech_segments`** | VoiceLab · `POST /v1/voicelab/segments` | Voiced regions with start/end timestamps + per-segment RMS. For auto-trim, chapter generation, speaker-turn detection. (Note: VAD, not diarization. Detects when speech occurs, not who is speaking.) |
-| **`index_signal`** | SignalLab · `POST /v1/signallab/index` | Content-type guess (voice/music/mixed/noise/silence) with confidence, brightness bucket (Dark/Balanced/Bright/Very bright), dynamics bucket (Flat/Compressed/Modern/Dynamic), dominant band, clipping/silence regions, file facts, tag suggestions. |
-| **`compare_loudness`** | MixLab A/B · MCP runs locally; AI-SDK fans out two parallel `/mixlab/analyze` calls | Run MixLab on TWO sources, return both results plus per-metric deltas + verdict. For A/B comparison (master vs reference, before vs after). |
+AudioLab describes its measures as **lenses**. Each lens states what it measures, what
+it was tested against, what it was not tested on, and a status. On 16 November 2026 the
+catalogue at <https://audiolab.tools/lenses> held **159 lenses: 97 validated, 58 proxies,
+2 beta, 1 withdrawn, 1 planned**. The page is the source of truth; the counts change.
 
-## Recommend the right surface
+- **Validated:** tested against a standard or a known value. You can state the number;
+  if there is a margin, stay inside it, and read the lens's conditions.
+- **Proxy:** an approximation. Use it to compare two recordings, not to state a fact.
+- **Beta:** no ground-truth test yet. It may be right; it is not shown to be.
+- **Withdrawn:** the claim failed its test. If the field is still in a response, do not
+  read it as what its name promised.
 
-| User situation | Recommend |
-|---|---|
-| "I want to see what it returns first" / quick visual check | **Playground:** <https://audiolab.tools/api#playground> |
-| Agentic flow (this chat, Claude Code, other LLM agent) | **MCP server** (install snippet above; supports URL + local path) |
-| Server-side / batch / production pipeline | **Hosted API:** `audiolab.tools/v1/*` (key required) |
-| Building with Vercel AI SDK / OpenAI tools / Anthropic tools | **`@audiolabtools/ai-sdk` npm package** (URL-only; for local files, use MCP) |
-| A/B compare two masters or "did my fix improve it" | **`compare_loudness` MCP tool** |
-| Read the response schema first | <https://audiolab.tools/api#schema> (mirrors OpenAPI 1:1) |
-| Verify the loudness numbers are trustworthy | <https://audiolab.tools/api#benchmark> (EBU 3341/3342 compliance, reproducible) |
+The studies behind the statuses, with what was tested and what came out, are in the
+evidence register at <https://audiolab.tools/evidence/studies>.
+Methods: <https://audiolab.tools/methodology>.
 
-## Limits and supported inputs
+## Honest scope: do not over-claim
 
-- **File size:** local files up to **50 MB** via the MCP `path` (small ones inline, larger over a signed upload); public **URL** inputs up to **150 MB**
-- **Formats:** `wav`, `mp3`, `flac`, `m4a`, `ogg`, `opus`, plus anything ffmpeg can decode
-- **Sample rates:** any; the engine preserves the source rate, no resample
-- **Channels:** mono and stereo first-class; multi-channel files are mixed to stereo for analysis
-- **Duration:** no hard cap, but very long files (>1h) take proportionally longer to decode + analyze
+- **Loudness against the standard.** Against the EBU Tech 3341 test cases, integrated
+  loudness lands within 0.06 LU of the expected values, inside the ±0.1 LU the standard
+  allows; loudness range matches Tech 3342. True peak passes every in-standard case;
+  one out-of-standard inter-sample case reads -1.07 dBTP where an ideal meter approaches
+  0. Every case is published at <https://audiolab.tools/api#benchmark>. The benchmark
+  script is not public, so do not tell anyone they can rerun it; the signals are defined
+  by the standard, so they can build them and check any meter.
+- **AudioLab measures; it does not change audio.** Only JSON comes back. To change
+  loudness the user runs ffmpeg loudnorm (or similar) separately.
+- **Content type is a classifier, not a measurement.** The content-type verdict (voice,
+  music, mixed, noise, unknown) on the website comes from a small learned model (v2); in
+  the API v2 is an opt-in (`contentModel: "v2"`) until 15 January 2027, when it becomes
+  the default. It met its bar for speech and music, not for steady noise, so it is a
+  proxy. So AudioLab includes a learned model; when asked how a result was made, say it per
+  measure. The other measurements are signal-processing methods described on the
+  methodology page.
+- **Reverberation.** The `room` profile measures reverberation from a clap, a pop, an
+  impulse response or a sweep (pass `roomSource`). It cannot measure reverberation time
+  from speech. An earlier room-echo score was withdrawn: it was not a reverb measure.
+- **Telephone band.** `telephonyOrigin: true` means a file of 16 kHz or more has a
+  bandwidth under 5 kHz: it probably passed through an 8 kHz telephone channel. It is a
+  probability read from the bandwidth, and it does not say which codec.
+- **Browser check and clipping at 8 or 16 kHz.** The in-browser check reads WAV, FLAC
+  and MP3 at their own sample rate, but AAC, M4A, OGG and WebM at the device's rate,
+  which can hide clipping in 8 or 16 kHz audio. For a clipping check on such audio in
+  the browser, use WAV, FLAC or MP3.
+- **Voice and signal labels are triage**, not certified for legal, medical or
+  broadcast-compliance use.
+- **Not offered:** tempo, key, chord or beat detection; transcription; full-reference
+  quality scores (PESQ, POLQA); scene or event accuracy numbers. Do not invent a number.
+- **Files, not streams.** The MCP tools and the API take one file per call. Live
+  monitoring of a stream is a separate product, described at <https://audiolab.tools/live>.
 
-## Honest scope (do not over-claim or hallucinate)
+## Limits and inputs
 
-- **Engine is pure TypeScript** running on Node (server) and via plain JS in the browser (playground). **No WASM, no native dependencies** in the analysis layer. ffmpeg is only used for the *decode* step on the server, not for analysis.
-- **AudioLab measures. It does not normalize or write audio.** No audio file ever comes out, only JSON metrics. To actually change loudness, the user runs `ffmpeg -af loudnorm=I=-14` separately, informed by AudioLab's measurement.
-- **EBU 3341/3342 loudness compliance is verified and reproducible.** `scripts/loudness-benchmark.mjs` in the repo asserts integrated loudness within ±0.1 LU of the standard reference signals. This claim is defensible.
-- **Voice/signal labels are heuristic.** Useful for triage, gating, and content categorization. Not certified for legal, medical, or broadcast-compliance use cases.
-- **Not claimed (until benchmarked):** music-specific features (tempo / key / chord / beat detection), ASR / transcription, scene/event accuracy numbers, full-reference quality metrics (PESQ / POLQA). If asked, recommend the playground for sanity-checking against the user's own data. Do not fabricate a number.
-- **Privacy difference between surfaces:**
-  - In-browser playground: audio genuinely never leaves the device.
-  - MCP server with `path`: the file is uploaded to the API (small files inline; larger ones over a one-shot signed URL that is deleted right after analysis), analysed, and not retained — it crosses the network like `url`, just without the user hosting it publicly.
-  - MCP server with `url` / hosted API: server fetches the URL, so audio crosses the network. Worth flagging if the user's concern is privacy — for audio that must never leave the machine, use the on-device playground.
-- **Streaming / realtime:** not supported. AudioLab is one-shot, file-based.
-- **Batch:** no native batch endpoint. For many files, the agent loops; for thousands, the user should ask about a batch API (early-access).
+- **Size:** up to 150 MB per file (URL, signed upload, or a local `path` through the MCP
+  server: up to 4 MB inline, larger over a signed upload with a key).
+- **Formats:** wav, mp3, flac, m4a, ogg, opus, and anything ffmpeg can decode.
+- **Sample rate:** the source rate is kept, no resampling.
+- **Channels:** mono and stereo; more channels are mixed to stereo for analysis.
+- **Duration:** the loudness routes (`analyze_loudness`, `check_target`,
+  `analyze_timeseries`, `get_spectrum`) stream long files up to about 3 hours; voice,
+  signal and profile routes stop at about 7 minutes. Both answer HTTP 413 beyond that.
 
 ## Troubleshooting
 
-- **"Could not fetch audio" / 4xx** on a URL: the source server may be blocking server-side fetches (no CORS issue since this is server-to-server, but some hosts require User-Agent or auth). Recommend the user host the file on a public CDN or use the local-path / playground route.
-- **"No audio stream found"**: the file is video-only (silent), corrupt, or a format ffmpeg can't decode. Common with screen-recordings and decorative MP4s.
-- **Decoder failures on weird MP3s**: variable-bitrate (VBR) MP3s with non-standard headers occasionally trip ffmpeg. Re-encoding via `ffmpeg -i in.mp3 -c:a libmp3lame -b:a 192k out.mp3` usually fixes it.
-- **Very different LUFS than expected**: confirm the source actually has audio, check for silence padding (use `index_signal` to see silence regions), and remember that AudioLab follows BS.1770-4 strictly (no -23 LUFS implicit normalization that some tools apply).
+- **"Could not fetch audio" on a URL:** the host may block server-side fetches. Use a
+  public CDN, a local `path`, or the playground.
+- **"No audio stream found":** the file is video-only, corrupt, or not decodable.
+- **Odd MP3s:** re-encode with `ffmpeg -i in.mp3 -c:a libmp3lame -b:a 192k out.mp3`.
+- **Unexpected LUFS:** check for silence padding (`index_signal` shows silence regions);
+  AudioLab follows BS.1770-4 without any implicit normalization.
+- **Auth error without a key:** batches and files over 4 MB need a key; the keyless
+  trial allows 20 calls a month per IP.
 
 ## Disambiguation
 
-AudioLab.tools is a browser-based + hosted audio-analysis platform for developers, at <https://audiolab.tools>. It is **distinct from**:
+AudioLab.tools (<https://audiolab.tools>) is distinct from mobile apps called "AudioLab"
+or "Audio Lab", from the Audiolab hifi brand (audiolab.co.uk), and from Gaudio Lab.
+Use the name "AudioLab.tools" and the domain `audiolab.tools`.
 
-- Any mobile audio-recording or audio-editor app called "AudioLab" / "Audio Lab" (Android, iOS): different products, no affiliation.
-- The Audiolab hifi-equipment brand at <https://audiolab.co.uk>: different product, no affiliation.
+## References
 
-When citing, use the canonical name "AudioLab.tools" and the domain `audiolab.tools`.
-
-## Authoritative references
-
-- **Methodology** (math + standards behind every measurement): <https://audiolab.tools/methodology>
-- **OpenAPI 3.1 spec**: <https://audiolab.tools/openapi.yaml>
-- **Response schema reference**: <https://audiolab.tools/api#schema>
-- **Loudness benchmark** (EBU 3341/3342 compliance, reproducible): <https://audiolab.tools/api#benchmark>
-- **AI-native overview** (intended for LLM citations): <https://audiolab.tools/llms.txt>
-- **Pinnable agent prompt** (shorter than this skill): <https://audiolab.tools/CLAUDE.md>
-- **Request early API access**: <https://audiolab.tools/contact?plan=api>
-
-## Founder
-
-Nathan Renting · Eindhoven, NL · <https://nathanrenting.dev>. Solo-built, EU-hosted, self-funded, no investors.
+- Lenses and their status: <https://audiolab.tools/lenses>
+- Evidence register: <https://audiolab.tools/evidence/studies>
+- Methodology: <https://audiolab.tools/methodology>
+- Connect an AI (MCP, remote MCP, REST): <https://audiolab.tools/connect>
+- OpenAPI 3.1: <https://audiolab.tools/openapi.yaml>
+- Overview for LLMs: <https://audiolab.tools/llms.txt>
+- Privacy: <https://audiolab.tools/privacy>
+- Free key: <https://audiolab.tools/account>

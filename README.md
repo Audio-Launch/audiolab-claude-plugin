@@ -1,18 +1,35 @@
-# AudioLab: Claude Code plugin & marketplace
+# AudioLab: Claude Code plugin and marketplace
 
-A [Claude Code](https://www.anthropic.com/claude-code) plugin that gives Claude
-(and any MCP client) eight audio-analysis tools from
-[AudioLab.tools](https://audiolab.tools): loudness (EBU R128 / ITU-R BS.1770-4),
-true-peak, dynamics, tonal balance, voice-quality QA, signal classification,
-delivery-target verification, loudness-over-time, speech segments, FFT spectrum,
-and A/B mastering compare.
+A [Claude Code](https://www.anthropic.com/claude-code) plugin that gives Claude (and
+any MCP client) ten audio-analysis tools from [AudioLab.tools](https://audiolab.tools):
+loudness (EBU R128 / ITU-R BS.1770-4), true-peak, dynamics, tonal balance,
+voice-quality QA, signal and content-type indexing, delivery-target checks, loudness
+over time, speech segments, FFT spectrum, A/B compare, and named profiles.
 
 Installing the plugin does two things:
 
-1. Adds the **`audiolab` skill**, which teaches Claude when and how to reach for
-   AudioLab (playground, hosted API, AI SDK, MCP), with honest scope.
-2. Wires up the **AudioLab MCP server** (`@audiolabtools/mcp-server`, hosted-mode,
-   no engine on your machine) and prompts for your API key at install.
+1. Adds the **`audiolab` skill**, which tells Claude when and how to use AudioLab
+   (MCP, hosted API, playground), how far to trust each number, and what is out of scope.
+2. Wires up the **AudioLab MCP server** (`@audiolabtools/mcp-server`) and asks for an
+   API key, which is optional.
+
+## Network calls: what leaves your machine
+
+The MCP server is a thin client: nothing is measured on your machine.
+
+- **At first start**, `npx` downloads `@audiolabtools/mcp-server` from the npm registry.
+- **Every tool call** is an HTTPS `POST` to `https://audiolab.tools/v1/...`. It carries
+  the URL you gave, or the bytes of the local file plus its file name (not its folder
+  path), the tool options, and your API key if you set one.
+- **A local file over 4 MB** (needs a key) goes through a one-shot signed URL: a `POST`
+  to `https://audiolab.tools/api/upload-url`, then a `PUT` of the file to AudioLab's EU
+  storage at Supabase. The stored copy is swept within the hour.
+- **A URL source** is fetched by the AudioLab API, not by your machine.
+
+Only numbers and labels come back. The server has no telemetry and writes nothing to
+disk. Retention: <https://audiolab.tools/privacy>. If audio must never leave the
+machine, do not use this plugin; the in-browser labs on the website measure on the
+device, but they are for a person, not an agent.
 
 ## Install (Claude Code)
 
@@ -21,18 +38,17 @@ Installing the plugin does two things:
 /plugin install audiolab@audiolab-tools
 ```
 
-You'll be prompted for an **AudioLab API key** (stored in your OS keychain, not
-in plain settings). Don't have one? Request it at
-<https://audiolab.tools/connect> or email partners@audiolab.tools. The API is
-live for design partners and rate-limited per key.
+You are asked for an **AudioLab API key**. You can leave it empty:
 
-Then just ask: *"check the loudness of this file"* or *"does this master hit
-Spotify's target?"* Claude will call the tools.
+- **Without a key** (keyless trial): 20 calls a month and 3 a minute per IP address,
+  single analyses of a URL or a local file up to 4 MB.
+- **With a free key**: 1,000 calls and 2 GB a month, no card. Sign in at
+  <https://audiolab.tools/account> and generate one. Batches and files up to 150 MB
+  need a key.
+
+Then ask: *"check the loudness of this file"* or *"does this master hit Spotify's target?"*
 
 ## Manual MCP config (any MCP client)
-
-For Claude Desktop, Cursor, or any MCP client, add to the client's config and
-restart:
 
 ```json
 {
@@ -40,36 +56,37 @@ restart:
     "audiolab": {
       "command": "npx",
       "args": ["-y", "@audiolabtools/mcp-server"],
-      "env": { "AUDIOLAB_API_KEY": "your_key_here" }
+      "env": { "AUDIOLAB_API_KEY": "YOUR_AUDIOLAB_API_KEY" }
     }
   }
 }
 ```
 
+Leave out the `env` block for the keyless trial.
+
+## How far to trust the numbers
+
+AudioLab describes its measures as lenses, each with a status: validated, proxy, beta,
+withdrawn or planned. On 16 November 2026 there were 159 lenses: 97 validated, 58
+proxies, 2 beta, 1 withdrawn, 1 planned. Current list: <https://audiolab.tools/lenses>.
+The studies behind them: <https://audiolab.tools/evidence/studies>.
+
 ## Repo layout
 
 ```
-.claude-plugin/marketplace.json   — the marketplace (lists the audiolab plugin)
-audiolab/                         — the plugin
-  .claude-plugin/plugin.json      — manifest + MCP server + key prompt
-  skills/audiolab/SKILL.md        — the skill (triggers, scope, patterns)
+.claude-plugin/marketplace.json   the marketplace (lists the audiolab plugin)
+audiolab/                         the plugin
+  .claude-plugin/plugin.json      manifest, MCP server, optional key prompt
+  skills/audiolab/SKILL.md        the skill (triggers, network calls, trust, scope)
 ```
 
-The `SKILL.md` carries every audio-analysis trigger keyword, a "when to
-recommend which surface" table, copy-paste code patterns, and an honest-scope
-section (what's verified, e.g. EBU 3341/3342 loudness compliance and reproducible results, vs
-what's heuristic). It is also usable standalone: copy
-`audiolab/skills/audiolab/SKILL.md` into `~/.claude/skills/audiolab/` without
-the plugin.
+The skill also works on its own: copy `audiolab/skills/audiolab/SKILL.md` into
+`~/.claude/skills/audiolab/`.
 
-## Publishing this repo
-
-This directory is the public marketplace repo. Mirror it to
-`github.com/Audio-Launch/audiolab-claude-plugin` (public). It contains **no
-proprietary engine code**: only the skill docs, manifests, and MCP config that
-call the hosted API.
+This repo contains no engine code: only the skill, the manifests, and an MCP config
+that calls the hosted API.
 
 ## License
 
-MIT. The plugin and skill are free to copy and fork; the analysis API behind
-them is the paid product.
+MIT. The plugin and skill are free to copy and fork; the analysis API behind them has
+a free tier and paid plans.

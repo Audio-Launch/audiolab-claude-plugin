@@ -1,7 +1,7 @@
 # AudioLab: Claude Code plugin and marketplace
 
 A [Claude Code](https://www.anthropic.com/claude-code) plugin that gives Claude (and
-any MCP client) ten audio-analysis tools from [AudioLab.tools](https://audiolab.tools):
+any MCP client) twelve audio-analysis tools from [AudioLab.tools](https://audiolab.tools):
 loudness (EBU R128 / ITU-R BS.1770-4), true-peak, dynamics, tonal balance,
 voice-quality QA, signal and content-type indexing, delivery-target checks, loudness
 over time, speech segments, FFT spectrum, A/B compare, and named profiles.
@@ -42,7 +42,7 @@ You are asked for an **AudioLab API key**. You can leave it empty:
 
 - **Without a key** (keyless trial): 20 calls a month and 3 a minute per IP address,
   single analyses of a URL or a local file up to 4 MB.
-- **With a free key**: 1,000 calls and 2 GB a month, no card. Sign in at
+- **With a free key**: 300 minutes of audio a month (plus 500 once in the first 14 days), no card. Sign in at
   <https://audiolab.tools/account> and generate one. Batches and files up to 150 MB
   need a key.
 
@@ -63,6 +63,12 @@ Then ask: *"check the loudness of this file"* or *"does this master hit Spotify'
 ```
 
 Leave out the `env` block for the keyless trial.
+
+## Options
+
+The tools take options (measureStatus and round are on by default; series, speechDetector, contentModel,
+spectrumCalc, bandLimit, liveEvents and roomSource on request). Each one, with what it is, how to use it and what it
+is not: <https://audiolab.tools/docs/options>.
 
 ## How far to trust the numbers
 

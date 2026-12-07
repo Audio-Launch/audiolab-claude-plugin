@@ -1,6 +1,6 @@
 {
   "name": "audiolab",
-  "version": "0.4.0",
+  "version": "0.4.3",
   "description": "Audio analysis for AI agents: loudness (EBU R128 / ITU-R BS.1770-4), true-peak (dBTP), dynamics, tonal balance, voice-quality QA, signal and content-type indexing, delivery-target checks, loudness over time, speech segments, FFT spectrum, A/B compare and named profiles. Adds an 'audiolab' skill and wires up the AudioLab MCP server (@audiolabtools/mcp-server). The server measures on the hosted API at audiolab.tools: a URL is fetched there, a local file is uploaded there.",
   "author": {
     "name": "Nathan Renting",
@@ -40,7 +40,7 @@
     "api_key": {
       "type": "string",
       "title": "AudioLab API key (optional)",
-      "description": "Optional. Leave empty for the keyless trial (20 calls a month per IP, single files up to 4 MB). A free key gives 1,000 calls and 2 GB a month, no card: https://audiolab.tools/account. Batches and larger files need a key.",
+      "description": "Optional. Leave empty for the keyless trial (20 calls a month per IP, single files up to 4 MB). A free key gives 300 minutes of audio a month (plus 500 once in the first 14 days), no card: https://audiolab.tools/account. Batches and larger files need a key.",
       "sensitive": true
     }
   }

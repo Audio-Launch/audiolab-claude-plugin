@@ -13,7 +13,7 @@ description: |
   type, upsampled audio, telephone-band audio, room reverberation from a clap or
   sweep, lost packets, or how to analyze audio from code or an AI agent. Also for an
   audio QA gate before publish or replacing ffmpeg loudnorm's measurement pass.
-version: 0.4.0
+version: 0.4.2
 ---
 
 # AudioLab: audio analysis for developers and AI agents
@@ -42,10 +42,10 @@ labs on the website measure on the device, but they are for a person, not an age
 
 ### 1. AudioLab MCP server
 
-If it is installed, ten tools are available:
+If it is installed, twelve tools are available:
 
 - `analyze_loudness`: loudness, dynamics, tonal balance
-- `check_target`: pass/fail against Spotify, Apple Music, YouTube, TIDAL, Amazon Music, podcast, EBU or ATSC targets (or a custom one), with an ffmpeg starting point on a fail
+- `check_target`: pass/fail against Spotify, Apple Music, YouTube, TIDAL, Amazon Music, podcast, TikTok, Instagram, SoundCloud, Deezer, EBU or ATSC targets (or a custom one), with an ffmpeg starting point on a fail
 - `analyze_timeseries`: loudness and waveform over time, for graphs
 - `get_spectrum`: FFT data and 7 band energies
 - `analyze_voice`: speech-quality QA
@@ -54,13 +54,44 @@ If it is installed, ten tools are available:
 - `compare_loudness`: A/B on two sources (returns both results, no deltas)
 - `analyze_profile`: one named question (`voice`, `master`, `provenance`, `dataset`, `environment`, `broadcast`, `loop`, `room`, `chain`, `pitch`) answered with only the lenses it needs; these ten need a paid plan, the free tier gets `basic`
 - `analyze_batch`: one route over up to 20 sources, each item metered as one call
+- `check_qc`: one pass / warn / fail verdict against a delivery spec (`target-podcast`, `starting-point`, ...) or your own limits per lens, rule by rule; no composite score
+- `get_usage`: where your API key stands this month (plan and minutes used against the limits); needs a key, free, costs no minutes
 
 Every tool takes one source: a public `url` or a local `path`.
+
+**Status per field (MCP server 0.5.3 and later).** `analyze_loudness`, `analyze_voice`,
+`index_signal`, `analyze_profile`, `compare_loudness` and `analyze_batch` return
+`measureStatus` and rounded numbers (`round`) by default: for each field its status, its
+basis, and its margin where known. Read it before you report a number. Say that a proxy is an approximation, never
+present a withdrawn field (for example `roomEchoScore`) as what its name says, and stay
+inside a stated margin. With the hosted API, add `"measureStatus": true` to the request.
+
+**Options.** Every tool argument below says what it is, how to use and read it, and what it is not.
+Always ask for the status (the MCP tools do by default) and tell the user which numbers are a proxy,
+beta or withdrawn.
+
+<!-- options:start (generated from lib/options.mjs by scripts/options-truth-check.mjs --write) -->
+
+Every option, with the lenses it changes: https://audiolab.tools/docs/options
+
+| Option | What it is, what it is for | How to use and read it | What it is not |
+|---|---|---|---|
+| `measureStatus` | Adds one key, measureStatus, to the answer: for each field that matches a lens, its status (validated, proxy, beta, withdrawn or planned), its method and the lens it belongs to; for a validated lens also its basis; and its margin when the field matches exactly one lens with a margin. A field that matches several lenses gets the weakest status and the list of those lenses. With it you know, per number, whether you may state it, only compare it, or should not use it. | REST: add "measureStatus": true to the JSON body, or ?measureStatus=true with a raw upload. MCP: on by default; measureStatus: false leaves it out. Read it per field: validated, state the number and stay inside its margin; proxy, use it to compare two recordings, not as a fact; beta, not shown to be right yet; withdrawn, do not read it as what its name says. MCP default: true (since MCP server 0.5.3). | Not a guarantee for your recording: a margin holds under the conditions named on the lens. A field that matches no lens gets no entry. It does not remove a withdrawn field: that stays in the answer so that nothing breaks. |
+| `round` | Rounds the numbers to what they are worth: dB, dBFS, dBTP, LUFS, LU and dB/s to 2 decimals, seconds to 3, milliseconds to 1, Hz to 1, shares and ratios to 3, other numbers to 7 significant digits, and numbers in an array to 6 significant digits. Whole numbers stay as they are. On analyze/profile the lenses are rounded, not the other keys. The keys and types stay the same. | REST: "round": true. MCP: on by default; round: false gives full precision. Combine it with measureStatus: the margin of a lens says how many of the remaining digits mean something. MCP default: true (since MCP server 0.5.3). | It makes nothing more accurate: the measurement is the same, only the digits are fewer. Only mixlab/analyze, voicelab/qa, signallab and analyze/profile are rounded (and signallab/index in a batch); the other routes keep full precision. |
+| `series` | Puts the curves and arrays back in the answer: on mixlab/analyze the short-term loudness, the waveform and the spectrum; on voicelab/qa the level envelope, the voiced mask, the segments and the signal-to-noise per segment; on signallab the regions and the energy and centroid envelopes; on analyze/profile every lens that is a curve, a matrix, or a value per block or per segment, among them the octave bands of the room profile. | REST and MCP: series: true; off by default, and then the answer says series: false where the arrays were. In analyze_batch it applies to every item. MCP default: false. | Not needed to answer a question, and it can make the answer many times larger. It is not the audio. |
+| `speechDetector` | Chooses the detector that finds the speech. It decides speechRatio, speechSec, silenceSec, longSilences, the segments, the voiced mask and the measures that read the pauses or the speech, such as the speech level and the signal-to-noise ratio (k2 corrects that ratio below 16 dB). k2 lets a phrase run on into its soft word starts and endings, by at most 100 ms per side. | REST and MCP: "speechDetector": "k2". Leave it out to get the default: v1 until 15 January 2027, then k2. /v1/qc is the one exception: it measures the voice with k2 unless you send "v1", so its verdict matches the QC view in the browser. The keys are the same with both; a pause measure is null when no pause is left. MCP default: the API default. | It finds when someone speaks, not who (no speaker separation) and not what (no transcription). Most of the lenses it decides are proxies; the signal-to-noise ratio is validated. |
+| `contentModel` | Chooses the model that gives the content type (voice, music, mixed, noise, silence or unknown) and its confidence. v2 is a small learned model over 25 simple features per 10-second window, much better on speech and music in our tests. | REST and MCP: "contentModel": "v2". Leave it out to get the default: v1 until 15 January 2027, then v2. With v2 the evidence list contains model:v2, so you can see which model answered. MCP default: the API default. | A classifier, not a measurement. v2 met its bar for speech and music, not for steady noise (street traffic and the metro mostly read unknown), so the content type stays a proxy. |
+| `spectrumCalc` | Chooses the spectrum calculation. v2 corrects three errors found in a test against an independent calculation of the same definitions (MARGES-5): the spectral roll-off no longer counts the DC bin (v1 reads it low), and in the analysis grid of analyze/profile the flatness divides by the bins it uses and a level under -120 dB reads -120 (that reaches the level, peak, crest and noise floor of each block, and the headroom). The grid values per block come with series. | REST and MCP: "spectrumCalc": "v2". Leave it out to get the default: v1 until 15 February 2027, then v2. The keys and types are the same with both. MCP default: the API default. | Not a different spectrum: a few values change a little. It changes nothing in loudness or true peak. |
+| `bandLimit` | Adds bandLimit: whether the audio was upsampled, as upsampled yes, no or cannot-say, with its status, its reason in plain words and its basis. | REST: "bandLimit": true on signallab. MCP: bandLimit: true on index_signal, or on analyze_batch with endpoint signallab/index. yes rests on a validated rule (the band stops under 5 kHz in a file of 16 kHz or more); no and the bandwidth ratio are proxies. In the provenance and dataset profiles of analyze/profile the verdict is always there, without this option. MCP default: false. | cannot-say means: look at the file, not that it is fine. telephonyOrigin, a validated rule on the same bandwidth, says a file probably passed through an 8 kHz telephone channel; it does not name a codec. |
+| `liveEvents` | Adds liveEvents: the file read as a stream, 20 ms at a time, by the same live monitor as /live and the npm package @audiolabtools/live, with every dropout, clipping, level drop, dead air and hum event it raised, with its times and its reason. | REST and MCP: "liveEvents": true on analyze/profile, with any profile. Every event has status signals: say "a signal", never "detected". MCP default: false. | Not a diagnosis: none of these detectors has been validated on live streams yet. A dropout or clipping event uses its own rule and can differ from chain.dropoutCount and signal.clipping in the same answer; the event says why. |
+| `roomSource` | Tells the room profile how the recording was made: one clap, one balloon pop, an impulse response, or the engine's sweep as the room returned it. The room profile measures how long the room rings and whether there is a flutter echo; the values per octave band come with series. | REST and MCP: "profile": "room" with "roomSource" on analyze/profile. The room profile needs a paid plan. MCP default: the API default. | It cannot measure reverberation from speech or music: it needs one of the four sources. An earlier room-echo score was withdrawn because it was not a reverb measure. |
+
+<!-- options:end -->
 
 **Keys and limits.**
 - **No key (keyless trial):** 20 calls a month and 3 a minute per IP address, single
   analyses of a URL or a local file up to 4 MB. No batches, no larger files.
-- **Free key:** 1,000 calls and 2 GB a month, no card. Sign in at
+- **Free key:** 300 minutes of audio a month (plus 500 once in your first 14 days), no card. Each analysis counts the decoded length of the file, rounded up to the next whole minute; the same file costs nothing more that day, whatever you ask about it. Live tools are outside this pricing. Sign in at
   <https://audiolab.tools/account> and generate one. Batches and files up to 150 MB
   need a key.
 - Paid plans: <https://audiolab.tools/pricing>.
@@ -103,7 +134,7 @@ signup and no upload, and shows the JSON. They can paste the result back for you
 curl https://audiolab.tools/v1/mixlab/analyze \
   -H "Authorization: Bearer $AUDIOLAB_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://example.com/track.wav"}'
+  -d '{"url":"https://example.com/track.wav","measureStatus":true}'
 ```
 
 This sends the URL (and the key) to audiolab.tools; the API fetches the audio.
@@ -162,7 +193,7 @@ Methods: <https://audiolab.tools/methodology>.
   from speech. An earlier room-echo score was withdrawn: it was not a reverb measure.
 - **Telephone band.** `telephonyOrigin: true` means a file of 16 kHz or more has a
   bandwidth under 5 kHz: it probably passed through an 8 kHz telephone channel. It is a
-  probability read from the bandwidth, and it does not say which codec.
+  rule on the bandwidth (validated), and it does not say which codec.
 - **Browser check and clipping at 8 or 16 kHz.** The in-browser check reads WAV, FLAC
   and MP3 at their own sample rate, but AAC, M4A, OGG and WebM at the device's rate,
   which can hide clipping in 8 or 16 kHz audio. For a clipping check on such audio in
